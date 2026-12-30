@@ -1,5 +1,7 @@
 pluginManagement {
     repositories {
+        mavenCentral()
+        gradlePluginPortal()
         maven {
             name = "Forge"
             url = uri("https://maven.minecraftforge.net/")
@@ -16,7 +18,6 @@ pluginManagement {
             name = "NeoForged"
             url = uri("https://maven.neoforged.net/releases")
         }
-        gradlePluginPortal()
     }
 }
 
@@ -26,7 +27,9 @@ plugins {
 
 rootProject.name = "TebexPlugin"
 
-listOf(
+if (providers.gradleProperty("rbstBukkitOnly").isPresent) {
+    include("sdk", "bukkit")
+} else listOf(
     "sdk",
     "bukkit",
     "bungeecord",

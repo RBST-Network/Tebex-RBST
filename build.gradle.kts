@@ -103,6 +103,16 @@ subprojects {
 
     repositories {
         mavenCentral()
+        if (providers.gradleProperty("rbstBukkitOnly").isPresent) {
+            exclusiveContent {
+                forRepository { maven("https://hub.spigotmc.org/nexus/content/repositories/snapshots/") }
+                filter { includeGroup("org.spigotmc") }
+            }
+            exclusiveContent {
+                forRepository { maven("https://repo.opencollab.dev/main/") }
+                filter { includeGroupByRegex("org[.]geysermc.*") }
+            }
+        }
         maven("https://repo.papermc.io/repository/maven-public/")
         maven("https://hub.spigotmc.org/nexus/content/repositories/snapshots/") {
             name = "spigotmc-repo"
@@ -165,6 +175,7 @@ subprojects {
     }
 }
 
+if (!providers.gradleProperty("rbstBukkitOnly").isPresent) {
 project(":folia") {
     java {
         toolchain {
@@ -228,4 +239,5 @@ listOf(
             targetCompatibility = JavaVersion.VERSION_21
         }
     }
+}
 }
