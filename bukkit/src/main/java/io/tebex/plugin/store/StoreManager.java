@@ -107,6 +107,7 @@ public final class StoreManager implements Listener, CommandExecutor, AutoClosea
     }
     private static boolean has(Player p,String a){return p.hasPermission(STAFF+a);}
     private boolean may(Player p,Page q){
+        if(q.route.equals("purchases"))return q.staff && has(p,"lookup");
         if(q.route.equals("dashboard")||q.route.equals("global")){
             if(!has(p,"admin"))return false;
             if(q.id.equals("Audit")||q.id.equals("Attempts"))return has(p,"audit")&&has(p,"lookup");
@@ -125,6 +126,10 @@ public final class StoreManager implements Listener, CommandExecutor, AutoClosea
         final String who,route,id;final boolean staff,oldest;final int page,filter;
         Page(String who,boolean staff,String route,String id,int page,int filter,boolean oldest){
             this.who=who;this.staff=staff;this.route=route;this.id=id;this.page=page;this.filter=filter;this.oldest=oldest;
+        }
+        static Page purchases(String viewer,boolean lookup){
+            return lookup ? new Page("",true,"purchases","",0,0,false)
+                : new Page(viewer,false,"home","",0,0,false);
         }
         Page go(String next,String ref){return new Page(who,staff,next,ref,0,0,false);}
         Page adjust(int delta,int filter,boolean oldest){return new Page(who,staff,route,id,Math.max(0,page+delta),filter,oldest);}
@@ -201,6 +206,8 @@ public final class StoreManager implements Listener, CommandExecutor, AutoClosea
         String[] a=action.split(":",3);
         switch(a[0]){
             case "close":return;
+            case "personal":account(p,p.getUniqueId().toString(),false);return;
+            case "purchases":open(p,Page.purchases(p.getUniqueId().toString(),has(p,"lookup")));return;
             case "account":account(p,a[1],true);return;
             case "next":open(p,q.adjust(1,q.filter,q.oldest));return;
             case "prev":open(p,q.adjust(-1,q.filter,q.oldest));return;
@@ -252,7 +259,14 @@ public final class StoreManager implements Listener, CommandExecutor, AutoClosea
         Player p=(Player)sender;UUID id=p.getUniqueId();long now=System.currentTimeMillis();
         if(now-cooldown.getOrDefault(id,0L)<600)return true;cooldown.put(id,now);
         switch(cmd.getName()){
-            case "purchases":account(p,args.length==0?id.toString():args[0],args.length>0);break;
+            case "purchases":
+                if(args.length>0)account(p,args[0],true);
+                else {
+                    Page entry=Page.purchases(id.toString(),has(p,"lookup"));
+                    open(p,entry);
+                    if(!entry.staff&&may(p,entry))refresh(entry.who);
+                }
+                break;
             case "recoverpurchases":
                 if(!p.hasPermission("rbst.store.recover")){p.sendMessage("§cAccess denied.");break;}
                 async(p,()->products.recover(id.toString(),id.toString()),answer->p.sendMessage(GOLD+answer));break;

@@ -4,7 +4,8 @@ Install exactly one Bukkit Tebex JAR. Keep the existing Tebex data directory and
 
 ## Player and staff flow
 
-- /purchases shows the account's recorded order totals by currency, products, gifts, subscriptions, deliveries and history. Use Orders to see the price for a whole checkout. Delivery rows are never counted in revenue.
+- With rbst.store.staff.lookup, /purchases opens all recorded orders across the connected store ledger, newest first. Click an order to inspect the buyer, or My Purchases for your personal history. Orders without a buyer UUID remain visible but cannot open an account. The existing admin and modification permissions are unchanged.
+- For other players, /purchases shows the account's recorded order totals by currency, products, gifts, subscriptions, deliveries and history. Use Orders to see the price for a whole checkout. Delivery rows are never counted in revenue.
 - /recoverpurchases verifies eligible ranks through LuckPerms. It cannot issue keys or currency. An unmapped purchase remains visible.
 - /purchases <name or UUID> inspects an account, including offline accounts. Use UUID if an alias is ambiguous. Join records, payment UUIDs and the upstream Floodgate resolver identify accounts. A name alone never authorizes ownership.
 - /storeadmin opens operations. Select a product on a player account for verification, notes, replay or rank changes. Create grant opens the live catalogue. A grant is one local complimentary unit and never charges a card or creates a real payment. Use separate confirmations for additional units.

@@ -44,7 +44,49 @@ final class Views {
     static String price(Row p){return "yes".equals(p.get("manual"))?"Complimentary":p.get("currency").isEmpty()?"Unavailable":p.get("currency")+" "+p.get("amount");}
     static String sums(Map<String,BigDecimal> totals){StringJoiner s=new StringJoiner(" / ");totals.forEach((k,v)->s.add(k+" "+v.toPlainString()));return totals.isEmpty()?"No recorded spend":s.toString();}
     static boolean matches(String f,String state){return "All".equals(f)||f.equalsIgnoreCase(state)||("Disputed".equals(f)&&"Chargeback".equals(state));}
+    // Page by payment rather than product or command. A bundle counts once.
+    static View purchases(Ledger db,int page) throws Exception {
+        View v=new View("RBST • All Purchases");
+        List<Row> payments=db.query("payment",null,null,22,Math.multiplyExact(page,21));
+        v.add(4,"EMERALD","All Purchases","","§7Newest orders first","§7Click a purchase to inspect its buyer.");
+        for(int j=0;j<Math.min(payments.size(),21);j++){
+            Row p=payments.get(j);
+            String buyer=Rules.uuid(p.owner);
+            Row profile=buyer.isEmpty()?null:db.one("player",buyer);
+            String label=profile==null?"":profile.get("name");
+            if(label.isEmpty())label=buyer.isEmpty()?"Unlinked buyer":buyer;
+            List<Row> items=db.children("item",p.id);
+            String title="Product details unavailable";
+            if(!items.isEmpty()){
+                Row first=items.get(0);
+                title=first.get("name");
+                if(title.isEmpty()){
+                    Row product=db.one("product",first.get("pid"));
+                    title=product==null?"Package "+first.get("pid"):product.get("name");
+                }
+                title+=" ×"+first.get("qty");
+                if(items.size()>1)title+=" + "+(items.size()-1)+" more";
+            }
+            v.add(10+(j/7)*9+j%7,items.isEmpty()?"PAPER":icon(title),label,
+                buyer.isEmpty()?"":"account:"+buyer,WHITE+title,GRAY+date(p.stamp),
+                WHITE+price(p)+" §8• §f"+p.get("state"),GRAY+p.id,
+                buyer.isEmpty()?"§7No linked player UUID":GOLD+"Click to view account");
+        }
+        if(payments.isEmpty())v.add(22,"PAPER","No recorded purchases","","§7Refresh after the store syncs.");
+        v.add(36,"BARRIER","Close","close");
+        v.add(37,"BOOK","Refresh","purchases","§7Return to the latest orders.");
+        if(page>0)v.add(38,"ARROW","Previous page","prev");
+        v.add(40,"PAPER","Page "+(page+1),"");
+        if(payments.size()>21)v.add(42,"ARROW","Next page","next");
+        v.add(44,"CHEST","My Purchases","personal");
+        return v;
+    }
+
     View build(String who,boolean staff,String route,String id,int page,int filter,boolean oldest,Set<String> access)throws Exception{
+        if("purchases".equals(route)){
+            if(!staff)throw new SecurityException("Staff lookup required");
+            return purchases(db,page);
+        }
         View v=new View("RBST • "+("home".equals(route)?"Purchases":route));
         List<Button> rows=new ArrayList<>();
         String f=FILTERS[filter];
@@ -124,6 +166,7 @@ final class Views {
             v.add(8,"CLOCK",oldest?"Oldest first":"Newest first","sort");
             v.add(37,"BOOK","Refresh","refresh","§7Check Tebex and reopen to see updates.");
             v.add(43,"PAPER","Orders / Products","orders");
+            if(staff)v.add(1,"ARROW","All Purchases","purchases");
             if(staff&&access.contains("grant"))v.add(44,"GOLD_INGOT","Create grant","catalog");
             if(staff&&access.contains("history"))v.add(35,"BOOK","Account audit","audit");
             if(staff&&access.contains("notes"))v.add(34,"PAPER","Add note","change:notes:account");

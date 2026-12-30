@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: rbst-bukkit-2.4.6-rbst.1
+  group: rbst-bukkit-2.4.6-rbst.2
   cancel-in-progress: false
 jobs:
   verify:
@@ -33,11 +33,12 @@ jobs:
           bash gradlew -PrbstBukkitOnly :bukkit:test :bukkit:shadowJar --stacktrace -Porg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64,JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64
           grep -q 'failures="0"' bukkit/build/test-results/test/TEST-io.tebex.plugin.store.HistoryTest.xml
           test -f bukkit/build/test-results/test/TEST-io.tebex.plugin.store.RulesTest.xml
+          test -f bukkit/build/test-results/test/TEST-io.tebex.plugin.store.PurchaseViewTest.xml
           mkdir release
-          cp bukkit/build/libs/tebex-bukkit-*.jar release/Tebex-RBST-2.4.6-rbst.1.jar
+          cp bukkit/build/libs/tebex-bukkit-*.jar release/Tebex-RBST-2.4.6-rbst.2.jar
           cp RBST-STORE.md release/
           cd release
-          jar tf Tebex-RBST-2.4.6-rbst.1.jar > ../entries
+          jar tf Tebex-RBST-2.4.6-rbst.2.jar > ../entries
           for item in plugin.yml rbst-products.properties io/tebex/plugin/store/StoreManager.class org/sqlite/JDBC.class org/mariadb/jdbc/Driver.class; do
             grep -Fxq "$item" ../entries
           done
@@ -63,6 +64,6 @@ jobs:
         run: |
           set -euo pipefail
           sha256sum -c SHA256SUMS
-          gh release create v2.4.6-rbst.1 Tebex-RBST-2.4.6-rbst.1.jar SHA256SUMS RBST-STORE.md \
-            --target "$GITHUB_SHA" --title 'Tebex-RBST 2.4.6-rbst.1 • Purchase Manager' \
-            --notes 'Bukkit/Paper fork with /purchases, /recoverpurchases, /storeadmin, audited staff grants, delivery tracking, historical imports and signed events. Reuses existing Tebex configuration. Review RBST-STORE.md for package mappings, webhook registration and staging checks before production. Does not replace the separate Folia or proxy builds.'
+          gh release create v2.4.6-rbst.2 Tebex-RBST-2.4.6-rbst.2.jar SHA256SUMS RBST-STORE.md \
+            --target "$GITHUB_SHA" --title 'Tebex-RBST 2.4.6-rbst.2 • Purchase Manager' \
+            --notes 'Staff with rbst.store.staff.lookup now see all recorded orders by default in /purchases. Browse pages, open a buyer account, or select My Purchases. Player history and named account permissions remain unchanged.'

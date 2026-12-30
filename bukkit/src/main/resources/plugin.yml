@@ -12,7 +12,7 @@ commands:
     aliases:
       - buycraft
   purchases:
-    description: Open your purchase history or inspect an account
+    description: Open personal history or browse all purchases with staff lookup access
     usage: /purchases [player or UUID]
   recoverpurchases:
     description: Verify recoverable permanent products
