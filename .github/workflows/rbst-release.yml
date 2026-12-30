@@ -31,7 +31,7 @@ jobs:
         run: |
           set -euo pipefail
           bash gradlew -PrbstBukkitOnly :bukkit:test :bukkit:shadowJar --stacktrace -Porg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64,JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64
-          test -f bukkit/build/test-results/test/TEST-io.tebex.plugin.store.HistoryTest.xml
+          grep -q 'failures="0"' bukkit/build/test-results/test/TEST-io.tebex.plugin.store.HistoryTest.xml
           test -f bukkit/build/test-results/test/TEST-io.tebex.plugin.store.RulesTest.xml
           mkdir release
           cp bukkit/build/libs/tebex-bukkit-*.jar release/Tebex-RBST-2.4.6-rbst.1.jar

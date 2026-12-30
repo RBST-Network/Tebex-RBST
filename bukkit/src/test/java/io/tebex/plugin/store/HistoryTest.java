@@ -14,7 +14,7 @@ public class HistoryTest {
     @Test public void replayGiftRefundAndRestart() throws Exception {
         File tmp=Files.createTempDirectory("tebex").resolve("test.db").toFile();
         String url="jdbc:sqlite:"+tmp;
-        try(Ledger db=new Ledger(url)){
+        try(Ledger db=new Ledger(url,"","")){
             History h=new History(db);
             JsonObject e=JsonParser.parseString("{\"id\":\"ev1\",\"type\":\"payment.completed\",\"date\":\"2026-01-01T00:00:00Z\","
                 +"\"subject\":{\"transaction_id\":\"tbx-1\",\"customer\":{\"email\":\"private@example.invalid\",\"username\":{\"id\":\""+a+"\"}},"
@@ -32,13 +32,13 @@ public class HistoryTest {
             db.write(()->{db.identity(a,"Test");db.identity(b,"Test");return null;});
             assertEquals("",db.resolve("Test"));
         }
-        try(Ledger db=new Ledger(url)){db.connect();assertEquals("Refunded",db.one("payment","tbx-1").get("state"));}
+        try(Ledger db=new Ledger(url,"","")){db.connect();assertEquals("Refunded",db.one("payment","tbx-1").get("state"));}
     }
     @Test public void importIsAtomicAndReplaySafe() throws Exception {
         File tmp=File.createTempFile("history",".tsv");
         String header="transaction\tbuyer_uuid\ttimestamp\tamount\tcurrency\tstatus\tpackage_id\tproduct\tquantity\trecipient_uuid\tline";
         String line="tbx-a\t"+a+"\t2026-01-01T00:00:00Z\t5.00\tUSD\t1\t4\tKeys\t2\t"+b+"\t1";
-        try(Ledger db=new Ledger("jdbc:sqlite::memory:")){
+        try(Ledger db=new Ledger("jdbc:sqlite::memory:","","")){
             History h=new History(db);
             Files.write(tmp.toPath(),Arrays.asList(header,line,"bad"),StandardCharsets.UTF_8);
             assertThrows(IOException.class,()->db.write(()->h.load(tmp)));
