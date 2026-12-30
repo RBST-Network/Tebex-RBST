@@ -157,12 +157,25 @@ public final class StoreManager implements Listener, CommandExecutor, AutoClosea
             catch(Exception|LinkageError e){warn("Action",e);main(()->p.sendMessage("§cStore action unavailable. Check the audit before retrying."));}
         });
     }
-    private void open(Player p,Page q){
+    void refreshEmpty(String who){
+        main(()->{
+            for(Menu menu:new ArrayList<>(active.values())){
+                Page page=menu.q;
+                if(!menu.v.empty || !(page.route.equals("purchases") || page.route.equals("home")))continue;
+                if(!who.isEmpty() && !who.equals(page.who))continue;
+                Player p=Bukkit.getPlayer(menu.viewer);
+                if(p!=null && may(p,page))open(p,page,menu);
+            }
+        });
+    }
+    private void open(Player p,Page q){open(p,q,null);}
+    private void open(Player p,Page q,Menu expected){
         if(!may(p,q)){p.sendMessage("§cAccess denied.");return;}
         UUID viewer=p.getUniqueId(),ticket=UUID.randomUUID();latest.put(viewer,ticket);
         Set<String> access=new HashSet<>();
         for(String a:"verify redeliver revoke extend transfer notes history grant".split(" "))if(has(p,a))access.add(a);
         async(p,()->views.build(q.who,q.staff,q.route,q.id,q.page,q.filter,q.oldest,access),v->{
+            if(expected!=null && (active.get(viewer)!=expected || (v.empty && expected.v.status.equals(v.status))))return;
             if(ticket.equals(latest.get(viewer))&&may(p,q)){
                 Menu m=new Menu(viewer,q,v);
                 if(p.openInventory(m.inv)!=null)active.put(viewer,m);
@@ -207,6 +220,7 @@ public final class StoreManager implements Listener, CommandExecutor, AutoClosea
         switch(a[0]){
             case "close":return;
             case "personal":account(p,p.getUniqueId().toString(),false);return;
+            case "syncfeed":if(has(p,"lookup"))sync.requestRefresh();open(p,q.adjust(-q.page,q.filter,q.oldest));return;
             case "purchases":open(p,Page.purchases(p.getUniqueId().toString(),has(p,"lookup")));return;
             case "account":account(p,a[1],true);return;
             case "next":open(p,q.adjust(1,q.filter,q.oldest));return;

@@ -1,5 +1,5 @@
 name: Tebex
-version: '${version}'
+version: '${version}-rbst.3'
 main: io.tebex.plugin.TebexBukkitPlugin
 api-version: 1.13
 softdepend:

@@ -67,13 +67,27 @@ final class StoreSync {
         net.execute(()->{
             try{
                 PlayerLookupInfo result=platform.getSDK().getPlayerLookupInfo(name).get(15,TimeUnit.SECONDS);
-                if(result!=null)app.submit(()->db.write(()->{history.lookup(uuid,result);return null;}));
+                if(result!=null)app.submit(()->{db.write(()->{history.lookup(uuid,result);return null;});app.refreshEmpty(uuid);return null;});
             }catch(Exception e){app.warn("Player sync",e);}
         });
     }
-    private void poll(){
+    private long lastRequest;
+    private boolean firstReport=true;
+    private volatile long lastManual;
+    synchronized void requestRefresh(){
+        long now=System.currentTimeMillis();
+        if(net.isShutdown() || now-lastManual<15000)return;
+        lastManual=now;
+        net.execute(()->{
+            if(System.currentTimeMillis()-lastRequest<15000 || System.currentTimeMillis()<retryAfter)return;
+            resume=0;
+            poll(true);
+        });
+    }
+    private void poll(){poll(false);}
+    private void poll(boolean latest){
         try{
-            if(!platform.isSetup()){health="Waiting for secret";return;}
+            if(!platform.isSetup()){health="Waiting for Tebex connection";return;}
             if(cycle++%15==0){
                 try{
                     List<io.tebex.sdk.obj.Package> packages=platform.getSDK().getPackages().get(15,TimeUnit.SECONDS);
@@ -90,39 +104,65 @@ final class StoreSync {
                     }));
                 }catch(Exception e){app.warn("Catalogue",e);}
             }
-            if(System.currentTimeMillis()<resume)return;
-            int requested=cycle%6==0?1:page;
+            long now=System.currentTimeMillis();
+            if(now<resume || now<retryAfter || now-lastRequest<10000)return;
+            lastRequest=now;
+            int requested=latest||cycle%6==0?1:page;
             JsonObject response=fetch(requested);
             JsonArray data=array(response,"data");
-            if(!response.has("data")||!response.get("data").isJsonArray())throw new IOException("Unexpected feed");
             JsonObject meta=obj(response,"meta");
             String last=first(val(response,"last_page"),val(meta,"last_page"),val(obj(meta,"pagination"),"total_pages"));
             boolean more=data.size()>0 && (last.matches("[0-9]+")?requested<Integer.parseInt(last):
                 !first(val(response,"next_page_url"),val(obj(response,"links"),"next"),val(obj(obj(meta,"pagination"),"links"),"next")).isEmpty());
-            app.worker.submit(()->db.write(()->{
-                for(JsonElement e:data)if(e.isJsonObject())history.parse(e.getAsJsonObject(),"",0);
-                return null;
-            })).get(30,TimeUnit.SECONDS);
+            int accepted=app.worker.submit(()->db.write(()->history.importFeed(data))).get(30,TimeUnit.SECONDS);
             if(requested==page){
                 page=more?page+1:1;
                 if(!more)resume=System.currentTimeMillis()+120000;
             }
-            health="Page "+requested+" synced "+java.time.Instant.now().toString().substring(11,19)+" UTC";
-        }catch(Exception e){
-            health="Feed unavailable - cached data";
-            resume=System.currentTimeMillis()+300000;app.warn("Payment feed",e);
+            String report="Page "+requested+(last.matches("[0-9]+")?"/"+last:"")+" • "+accepted+"/"+data.size()+" payments accepted";
+            if(accepted<data.size()){
+                health=report+" • Review skipped rows";
+                app.plugin.getLogger().warning("RBST payment feed: "+health);
+            }else{
+                health=report;
+                if(firstReport || requested==1 && more && cycle%6!=0 || requested>1 && !more)
+                    app.plugin.getLogger().info("RBST payment feed: "+health);
+            }
+            firstReport=false;
+            app.refreshEmpty("");
+        }catch(Exception|LinkageError e){
+            Throwable root=e;
+            while(root.getCause()!=null && root.getCause()!=root)root=root.getCause();
+            String detail=root instanceof FeedError?root.getMessage():root.getClass().getSimpleName();
+            health="Feed unavailable: "+detail;
+            retryAfter=System.currentTimeMillis()+("HTTP 429".equals(detail)?300000:60000);
+            app.plugin.getLogger().warning("RBST payment feed: "+health+"; retry scheduled.");
+            app.refreshEmpty("");
         }
     }
-    private long resume;
+    private long resume,retryAfter;
+    static final class FeedError extends IOException { FeedError(String message){super(message);} }
+    static JsonObject envelope(JsonElement raw)throws IOException{
+        if(raw!=null&&raw.isJsonArray()){
+            JsonObject o=new JsonObject();o.add("data",raw);return o;
+        }
+        if(raw!=null&&raw.isJsonObject()){
+            JsonObject o=raw.getAsJsonObject();
+            if(o.has("data")&&o.get("data").isJsonArray())return o;
+            if(o.has("payments")&&o.get("payments").isJsonArray()){o.add("data",o.get("payments"));return o;}
+        }
+        throw new FeedError("unexpected payment response");
+    }
     private JsonObject fetch(int page) throws Exception {
         HttpURLConnection c=(HttpURLConnection)new URL("https://plugin.tebex.io/payments?paged=1&page="+page).openConnection();
         c.setInstanceFollowRedirects(false);c.setConnectTimeout(6000);c.setReadTimeout(12000);
         c.setRequestProperty("X-Tebex-Secret",platform.getPlatformConfig().getSecretKey());
         c.setRequestProperty("Accept","application/json");
         try{
-            if(c.getResponseCode()!=200)throw new IOException("Feed unavailable");
+            int code=c.getResponseCode();
+            if(code!=200)throw new FeedError("HTTP "+code);
             try(InputStream in=c.getInputStream()){
-                return JsonParser.parseString(new String(read(in,8388608),StandardCharsets.UTF_8)).getAsJsonObject();
+                return envelope(JsonParser.parseString(new String(read(in,8388608),StandardCharsets.UTF_8)));
             }
         }finally{c.disconnect();}
     }

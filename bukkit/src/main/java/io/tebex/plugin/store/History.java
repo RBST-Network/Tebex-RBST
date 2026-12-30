@@ -22,6 +22,7 @@ final class History {
     static JsonArray array(JsonObject o,String k){
         JsonElement e=o.get(k);return e!=null&&e.isJsonArray()?e.getAsJsonArray():new JsonArray();
     }
+    static boolean absent(JsonObject o,String k){return !o.has(k)||o.get(k).isJsonNull();}
     static String first(String... args){for(String s:args)if(!s.isEmpty())return s;return "";}
     static String identity(JsonObject u){return first(uuid(val(u,"uuid")),uuid(val(u,"id")),uuid(val(u,"meta")));}
     static String txn(JsonObject o){return first(val(o,"transaction_id"),val(o,"txn_id"),val(o,"transaction"));}
@@ -72,9 +73,32 @@ final class History {
             payment(p.txnId,id,date(Long.toString(p.time)),java.math.BigDecimal.valueOf(p.price).toPlainString(),
                 p.currency,status(String.valueOf(p.status)),"lookup",0);
     }
-    void parse(JsonObject p,String event,long eventTime) throws Exception {
+    // The Plugin API list uses id. A webhook's top-level id identifies
+    // the event, not its payment, so apply this fallback only to feed rows.
+    int importFeed(JsonArray rows) throws Exception {
+        int accepted=0;
+        for(JsonElement e:rows){
+            if(!e.isJsonObject())continue;
+            JsonObject p=e.getAsJsonObject();
+            if(txn(p).isEmpty()){
+                String id=val(p,"id");
+                if(!ID.matcher(id).matches() || "0".equals(id) || id.startsWith("manual:")){
+                    review(key(id),"Missing transaction ID");continue;
+                }
+                if(id.matches("[1-9][0-9]*")){
+                    Row link=db.one("number",id);
+                    if(link!=null)id=link.parent;
+                }
+                p=p.deepCopy();
+                p.addProperty("transaction_id",id);
+            }
+            if(parse(p,"",0)!=null)accepted++;
+        }
+        return accepted;
+    }
+    Row parse(JsonObject p,String event,long eventTime) throws Exception {
         String tx=txn(p);
-        if(tx.isEmpty()){review(key(val(p,"id")),"Missing transaction ID");return;}
+        if(tx.isEmpty()){review(key(val(p,"id")),"Missing transaction ID");return null;}
         JsonObject customer=obj(p,"customer"), user=obj(p,"player");
         String owner=first(identity(obj(customer,"username")),identity(user),identity(obj(p,"username")),uuid(val(p,"uuid")),uuid(val(p,"player_uuid")));
         String st=status(first(val(obj(p,"status"),"id"),val(obj(p,"status"),"description"),val(p,"status")));
@@ -93,10 +117,13 @@ final class History {
         String unit=first(val(price,"currency"),val(obj(p,"currency"),"iso_4217"),val(p,"currency"));
         Row pay=payment(tx,owner,date(first(val(p,"created_at"),val(p,"date"),val(p,"time"))),amount,unit,st,
             event.isEmpty()?"api":event,eventTime);
-        if(pay==null)return;
-        if(pay.owner.isEmpty())review(tx,"Missing buyer UUID");
-        else {
-            String name=first(val(user,"name"),val(user,"username"),val(obj(customer,"username"),"username"),val(obj(p,"username"),"name"));
+        if(pay==null)return null;
+        String name=first(val(user,"name"),val(user,"username"),val(obj(customer,"username"),"username"),val(obj(p,"username"),"name"));
+        if(pay.owner.isEmpty()){
+            // A display name is useful to billing staff but is never proof of ownership.
+            if(name.matches("[.a-zA-Z0-9_ -]{1,32}"))db.save(pay.set("displayName",name));
+            review(tx,"Missing buyer UUID");
+        }else {
             if(name.matches("[.a-zA-Z0-9_ -]{1,32}")){
                 db.save(new Row("alias",key(name.toLowerCase(Locale.ROOT)+":"+pay.owner))
                     .owner(pay.owner).parent(name.toLowerCase(Locale.ROOT)).set("name",name));
@@ -118,12 +145,14 @@ final class History {
             String pid=first(val(product,"id"),val(product,"package_id"));
             JsonObject gift=obj(product,"username");
             String to=identity(gift);
-            if(!product.has("username") && !product.has("recipient") && !product.has("gifted_to"))to=pay.owner;
-            if(product.has("recipient"))to=identity(obj(product,"recipient"));
+            if(absent(product,"username") && absent(product,"recipient") && absent(product,"gifted_to"))to=pay.owner;
+            if(!absent(product,"recipient"))to=identity(obj(product,"recipient"));
+            if(!absent(product,"gifted_to"))to=identity(obj(product,"gifted_to"));
             int nth=counts.merge(pid,1,Integer::sum);
             String q=first(val(product,"quantity"),"1");
             line(pay,to,pid,val(product,"name"),q.matches("[0-9]{1,6}")?Integer.parseInt(q):0,Integer.toString(nth));
         }
+        return pay;
     }
     void webhook(JsonObject e) throws Exception {
         String id=val(e,"id"),type=val(e,"type");
