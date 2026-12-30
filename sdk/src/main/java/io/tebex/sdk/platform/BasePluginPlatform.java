@@ -380,6 +380,23 @@ public abstract class BasePluginPlatform implements PluginPlatform {
         return false;
     }
 
+    /** Optional observer. Never let a history failure interrupt queue acknowledgement. */
+    private volatile java.util.function.BiConsumer<QueuedCommand, String> deliveryObserver;
+
+    public void setDeliveryObserver(java.util.function.BiConsumer<QueuedCommand, String> observer) {
+        deliveryObserver = observer;
+    }
+
+    private void observe(QueuedCommand command, String state) {
+        java.util.function.BiConsumer<QueuedCommand, String> listener = deliveryObserver;
+        if (listener == null) return;
+        try {
+            listener.accept(command, state);
+        } catch (RuntimeException ignored) {
+            info("Purchase history observer unavailable");
+        }
+    }
+
     /**
      * Processes the online commands for a player.
      *
@@ -396,6 +413,7 @@ public abstract class BasePluginPlatform implements PluginPlatform {
             String parsedCommand = command.getParsedCommand(this);
             if(! isDispatchable(command, parsedCommand, playerName)) continue;
 
+            observe(command, "Pending");
             int freeSlots = getFreeSlots(playerId);
             if(freeSlots < command.getRequiredSlots()) {
                 info(String.format("Skipping command '%s' for player '%s' due to no inventory space. Free slots: %d. Slots required: %d", parsedCommand, playerName, freeSlots, command.getRequiredSlots()));
@@ -411,6 +429,7 @@ public abstract class BasePluginPlatform implements PluginPlatform {
 
                 info(String.format("Dispatching command '%s' for player '%s'", parsedCommand, playerName));
                 CommandResult commandResult = dispatchCommand(parsedCommand);
+                observe(command, commandResult.isSuccess() ? "Dispatched" : "Failed");
 
                 // report whether the command succeeded or failed
                 if (!commandResult.isSuccess()) {
@@ -462,9 +481,11 @@ public abstract class BasePluginPlatform implements PluginPlatform {
                 String parsedCommand = command.getParsedCommand(this);
                 if(! isDispatchable(command, parsedCommand, command.getPlayer().getName())) continue;
 
+                observe(command, "Pending");
                 final Runnable commandRunnable = () -> {
                     info(String.format("Dispatching offline command '%s' for player '%s'.", parsedCommand, command.getPlayer().getName()));
                     CommandResult offlineCommandResult = dispatchCommand(parsedCommand);
+                    observe(command, offlineCommandResult.isSuccess() ? "Dispatched" : "Failed");
 
                     // report whether the offline command succeeded or failed
                     if (!offlineCommandResult.isSuccess()) {

@@ -32,6 +32,14 @@ import java.util.Properties;
  */
 public final class TebexBukkitPlugin extends JavaPlugin {
     private BukkitPluginPlatform platform;
+    private io.tebex.plugin.store.StoreManager purchases;
+
+    @Override
+    public void onDisable() {
+        if (purchases != null) purchases.close();
+    }
+
+    public io.tebex.plugin.store.StoreManager getPurchaseManager() { return purchases; }
 
     public BukkitPluginPlatform getPlatform() {
         return platform;
@@ -48,6 +56,14 @@ public final class TebexBukkitPlugin extends JavaPlugin {
         migrateConfig(); // Migrate old config from BuycraftX
 
         platform.loadPlatformConfig(); // loads the configuration file for the platform
+
+        try {
+            purchases = new io.tebex.plugin.store.StoreManager(this, platform);
+            purchases.start();
+        } catch (Exception unavailable) {
+            if (purchases != null) purchases.close();
+            getLogger().severe("RBST history disabled. Check store settings. Standard delivery remains enabled.");
+        }
 
         platform.initStore(); // uses loaded key to set current store and cache the available packages
 

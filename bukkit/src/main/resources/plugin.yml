@@ -4,8 +4,50 @@ main: io.tebex.plugin.TebexBukkitPlugin
 api-version: 1.13
 softdepend:
   - BuycraftX
+  - LuckPerms
+  - Skript
 commands:
   tebex:
     description: The main command
     aliases:
       - buycraft
+  purchases:
+    description: Open your purchase history or inspect an account
+    usage: /purchases [player or UUID]
+  recoverpurchases:
+    description: Verify recoverable permanent products
+  storeadmin:
+    description: Open the RBST billing dashboard
+permissions:
+  rbst.store.purchases:
+    default: true
+  rbst.store.recover:
+    default: true
+  rbst.store.staff.lookup:
+    default: false
+  rbst.store.staff.history:
+    default: false
+  rbst.store.staff.notes:
+    default: false
+  rbst.store.staff.verify:
+    default: false
+  rbst.store.staff.redeliver:
+    default: false
+  rbst.store.staff.grant:
+    default: false
+  rbst.store.staff.revoke:
+    default: false
+  rbst.store.staff.transfer:
+    default: false
+  rbst.store.staff.extend:
+    default: false
+  rbst.store.staff.analytics:
+    default: false
+  rbst.store.staff.audit:
+    default: false
+  rbst.store.staff.admin:
+    default: false
+  rbst.store.staff.sync:
+    default: false
+  rbst.store.staff.import:
+    default: false
