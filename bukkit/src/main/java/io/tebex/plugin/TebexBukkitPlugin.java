@@ -43,8 +43,14 @@ public final class TebexBukkitPlugin extends JavaPlugin {
 
     // Called off-thread by JarvisCore. Nothing is exposed as a console command.
     public String eventCardV1(String action,String ref,int cents,String id) throws Exception {
-        if (!isEnabled() || !platform.isSetup()) throw new IllegalStateException("Tebex unavailable");
-        return new io.tebex.plugin.store.EventCards(platform.getPlatformConfig().getSecretKey()).execute(action,ref,cents,id);
+        if (Bukkit.isPrimaryThread()) throw new IllegalStateException("Event card operations must be asynchronous");
+        if (!isEnabled() || platform == null || !platform.isSetup()) throw new IllegalStateException("Tebex unavailable");
+        try {
+            return new io.tebex.plugin.store.EventCards(platform.getPlatformConfig().getSecretKey()).execute(action,ref,cents,id);
+        } catch (Exception failure) {
+            // Third-party response parsing exceptions can contain response text; never propagate bearer codes.
+            throw new IOException("Event card operation failed (" + failure.getClass().getSimpleName() + ")");
+        }
     }
 
     public BukkitPluginPlatform getPlatform() {

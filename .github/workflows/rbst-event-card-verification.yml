@@ -1,0 +1,45 @@
+name: RBST event card verification
+on:
+  pull_request:
+    paths:
+      - 'bukkit/src/main/java/io/tebex/plugin/store/EventCards.java'
+      - 'bukkit/src/main/java/io/tebex/plugin/TebexBukkitPlugin.java'
+      - 'bukkit/src/test/java/io/tebex/plugin/store/EventCardsTest.java'
+      - '.github/workflows/rbst-event-card-verification.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            8
+            25
+            17
+            21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build and test without real Tebex requests
+        run: |
+          set -euo pipefail
+          bash gradlew -PrbstBukkitOnly :bukkit:test :bukkit:shadowJar --stacktrace -Porg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64,JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64
+          grep -q 'failures="0"' bukkit/build/test-results/test/TEST-io.tebex.plugin.store.EventCardsTest.xml
+          mkdir staging
+          cp bukkit/build/libs/tebex-bukkit-*.jar staging/Tebex-RBST-event-cards-staging.jar
+          cp EVENT-CARDS.md staging/
+          cd staging
+          jar tf Tebex-RBST-event-cards-staging.jar > ../entries
+          grep -Fxq io/tebex/plugin/store/EventCards.class ../entries
+          sha256sum *.jar > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: event-cards-staging
+          path: staging/
+          if-no-files-found: error
