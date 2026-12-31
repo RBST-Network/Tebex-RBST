@@ -41,6 +41,12 @@ public final class TebexBukkitPlugin extends JavaPlugin {
 
     public io.tebex.plugin.store.StoreManager getPurchaseManager() { return purchases; }
 
+    // Called off-thread by JarvisCore. Nothing is exposed as a console command.
+    public String eventCardV1(String action,String ref,int cents,String id) throws Exception {
+        if (!isEnabled() || !platform.isSetup()) throw new IllegalStateException("Tebex unavailable");
+        return new io.tebex.plugin.store.EventCards(platform.getPlatformConfig().getSecretKey()).execute(action,ref,cents,id);
+    }
+
     public BukkitPluginPlatform getPlatform() {
         return platform;
     }

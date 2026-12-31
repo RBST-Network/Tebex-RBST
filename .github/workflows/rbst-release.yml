@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: rbst-bukkit-2.4.6-rbst.3
+  group: rbst-bukkit-2.4.6-rbst.4
   cancel-in-progress: false
 jobs:
   verify:
@@ -36,11 +36,11 @@ jobs:
           test -f bukkit/build/test-results/test/TEST-io.tebex.plugin.store.PurchaseViewTest.xml
           test -f bukkit/build/test-results/test/TEST-io.tebex.plugin.store.PaymentFeedTest.xml
           mkdir release
-          cp bukkit/build/libs/tebex-bukkit-*.jar release/Tebex-RBST-2.4.6-rbst.3.jar
+          cp bukkit/build/libs/tebex-bukkit-*.jar release/Tebex-RBST-2.4.6-rbst.4.jar
           cp RBST-STORE.md release/
           cd release
-          jar tf Tebex-RBST-2.4.6-rbst.3.jar > ../entries
-          for item in plugin.yml rbst-products.properties io/tebex/plugin/store/StoreManager.class org/sqlite/JDBC.class org/mariadb/jdbc/Driver.class; do
+          jar tf Tebex-RBST-2.4.6-rbst.4.jar > ../entries
+          for item in plugin.yml rbst-products.properties io/tebex/plugin/store/StoreManager.class io/tebex/plugin/store/EventCards.class org/sqlite/JDBC.class org/mariadb/jdbc/Driver.class; do
             grep -Fxq "$item" ../entries
           done
           sha256sum *.jar > SHA256SUMS
@@ -65,6 +65,6 @@ jobs:
         run: |
           set -euo pipefail
           sha256sum -c SHA256SUMS
-          gh release create v2.4.6-rbst.3 Tebex-RBST-2.4.6-rbst.3.jar SHA256SUMS RBST-STORE.md \
-            --target "$GITHUB_SHA" --title 'Tebex-RBST 2.4.6-rbst.3 • Purchase Manager' \
-            --notes 'Fix ID-only payment history imports and alternate feed formats. Rechecks saved orders without executing rewards. Adds accepted row counts, refresh and automatic empty menu updates. Keep the existing Tebex folder and fully restart the server.'
+          gh release create v2.4.6-rbst.4 Tebex-RBST-2.4.6-rbst.4.jar SHA256SUMS RBST-STORE.md \
+            --target "$GITHUB_SHA" --title 'Tebex-RBST 2.4.6-rbst.4 • Event rewards' \
+            --notes 'Adds a server-only gift card API for JarvisCore and a personal rewards shortcut. No automatic issuance without separately configured event rewards.'

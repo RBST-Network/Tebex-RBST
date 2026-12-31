@@ -220,6 +220,7 @@ public final class StoreManager implements Listener, CommandExecutor, AutoClosea
         switch(a[0]){
             case "close":return;
             case "personal":account(p,p.getUniqueId().toString(),false);return;
+            case "prizes":p.performCommand("rbstsupporttickets:eventrewards");return;
             case "syncfeed":if(has(p,"lookup"))sync.requestRefresh();open(p,q.adjust(-q.page,q.filter,q.oldest));return;
             case "purchases":open(p,Page.purchases(p.getUniqueId().toString(),has(p,"lookup")));return;
             case "account":account(p,a[1],true);return;

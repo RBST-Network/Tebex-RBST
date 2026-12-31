@@ -168,6 +168,7 @@ final class Views {
             v.add(4,"EMERALD",name+" • "+orders.size()+" orders","","§7Recorded spend",WHITE+sums(totals),"§7First: "+first,"§7Latest: "+last,"§8History may be incomplete during sync.");
             v.add(0,"HOPPER","Filter • "+f,"filter",GOLD+"Click to cycle");
             v.add(8,"CLOCK",oldest?"Oldest first":"Newest first","sort");
+            if(!staff)v.add(41,"CHEST","My Event Rewards","prizes",GRAY+"Complimentary • excluded from spend");
             v.add(37,"BOOK","Refresh","refresh","§7Check Tebex and reopen to see updates.");
             v.add(43,"PAPER","Orders / Products","orders");
             if(staff)v.add(1,"ARROW","All Purchases","purchases");
